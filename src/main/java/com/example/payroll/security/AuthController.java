@@ -96,7 +96,6 @@ public class AuthController {
     }
 
 }
-
 @Data
 class AuthenticationRequest {
     private String username;
@@ -108,14 +107,13 @@ class AuthenticationResponse {
     private String accessToken;
     private String refreshToken;
 
+   
     public AuthenticationResponse(String accessToken, String refreshToken) {
         this.accessToken = accessToken;
         this.refreshToken = refreshToken;
     }
 }
-
 @Data
 class RefreshTokenRequest {
     private String refreshToken;
-
 }

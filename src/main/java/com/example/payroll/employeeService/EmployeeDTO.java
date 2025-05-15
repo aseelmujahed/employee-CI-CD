@@ -8,7 +8,8 @@ public class EmployeeDTO {
     private String name;
     private String role;
     private String email;
-    private String departmentName;   
+    private String departmentName;
     private String username;
-    private String password; 
+    private String password;
+
 }
