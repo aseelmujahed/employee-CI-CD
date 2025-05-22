@@ -1,4 +1,3 @@
-FROM openjdk:21-jdk-alpine
-WORKDIR /app
+FROM openjdk:21
 COPY target/*.jar app.jar
-ENTRYPOINT ["java", "-jar", "/app/app.jar"]
+ENTRYPOINT ["java", "-jar", "/app.jar"]
