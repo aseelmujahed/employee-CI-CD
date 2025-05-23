@@ -11,6 +11,7 @@
 - `hotfix/<issue>`: For urgent production fixes. (from `main` → to `main` and `develop`)
 
 ### Brief Example:
+
 ```bash
 # Create a new feature
 git checkout -b feature/login develop
@@ -26,3 +27,5 @@ git checkout -b release/1.0.0 develop
 git checkout main
 git merge release/1.0.0
 git tag v1.0.0
+
+
