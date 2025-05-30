@@ -66,3 +66,26 @@ jobs:
 
     - name: Push Docker image
       run: docker push ${{ secrets.DOCKER_USERNAME }}/my-springboot-app:${{ github.sha }}
+
+  deploy-to-ecs:
+    name: Deploy to AWS ECS
+    runs-on: ubuntu-latest
+    needs: docker-build-and-push
+    if: github.ref == 'refs/heads/main'
+
+    steps:
+    - name: Configure AWS credentials
+      uses: aws-actions/configure-aws-credentials@v2
+      with:
+        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+        aws-region: us-east-1
+
+    - name: Update ECS service with new image
+      run: |
+        aws ecs update-service \
+          --cluster springbootcluster \
+          --service springboot-service \
+          --force-new-deployment \
+          --region us-east-1
