@@ -92,17 +92,38 @@ jobs:
       run: |
         IMAGE="${{ secrets.DOCKER_USERNAME }}/my-springboot-app:${{ env.ENVIRONMENT }}-${{ github.sha }}"
 
-        # Get the current task definition
+        # Get current task definition and extract body
         TASK_DEF=$(aws ecs describe-task-definition --task-definition springboot-task)
+        TASK_DEF_BODY=$(echo "$TASK_DEF" | jq '.taskDefinition')
 
-        # Update image
-        NEW_TASK_DEF=$(echo $TASK_DEF | jq --arg IMAGE "$IMAGE" '.taskDefinition.containerDefinitions[0].image = $IMAGE')
+        # Modify the image in the container definition
+        NEW_CONTAINER_DEFS=$(echo "$TASK_DEF_BODY" | jq --arg IMAGE "$IMAGE" '.containerDefinitions[0].image = $IMAGE | .containerDefinitions')
+
+        # Extract required fields
+        FAMILY=$(echo "$TASK_DEF_BODY" | jq -r '.family')
+        EXEC_ROLE_ARN=$(echo "$TASK_DEF_BODY" | jq -r '.executionRoleArn')
+        TASK_ROLE_ARN=$(echo "$TASK_DEF_BODY" | jq -r '.taskRoleArn')
+        REQUIRES_COMPAT=$(echo "$TASK_DEF_BODY" | jq '.requiresCompatibilities')
+        NETWORK_MODE=$(echo "$TASK_DEF_BODY" | jq -r '.networkMode')
+        CPU=$(echo "$TASK_DEF_BODY" | jq -r '.cpu')
+        MEMORY=$(echo "$TASK_DEF_BODY" | jq -r '.memory')
+
+        # Build new task definition
+        echo '{
+          "family": "'"$FAMILY"'",
+          "executionRoleArn": "'"$EXEC_ROLE_ARN"'",
+          "taskRoleArn": "'"$TASK_ROLE_ARN"'",
+          "networkMode": "'"$NETWORK_MODE"'",
+          "containerDefinitions": '"$NEW_CONTAINER_DEFS"',
+          "requiresCompatibilities": '"$REQUIRES_COMPAT"',
+          "cpu": "'"$CPU"'",
+          "memory": "'"$MEMORY"'"
+        }' > new-task.json
 
         # Register new revision
-        echo "$NEW_TASK_DEF" > new-task.json
         aws ecs register-task-definition --cli-input-json file://new-task.json
 
-        # Update ECS service
+        # Update service to use new revision
         aws ecs update-service \
           --cluster springbootcluster \
           --service springboot-service \
