@@ -78,6 +78,7 @@ jobs:
 
     env:
       ENVIRONMENT: ${{ github.ref == 'refs/heads/main' && 'prod' || github.ref == 'refs/heads/test' && 'test' || 'dev' }}
+      DB_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.DB_PASSWORD_PROD || github.ref == 'refs/heads/test' && secrets.DB_PASSWORD_TEST || secrets.DB_PASSWORD_DEV }}
 
     steps:
     - name: Configure AWS credentials
@@ -96,10 +97,17 @@ jobs:
         TASK_DEF=$(aws ecs describe-task-definition --task-definition springboot-task)
         TASK_DEF_BODY=$(echo "$TASK_DEF" | jq '.taskDefinition')
 
-        # Modify the image in the container definition
-        NEW_CONTAINER_DEFS=$(echo "$TASK_DEF_BODY" | jq --arg IMAGE "$IMAGE" '.containerDefinitions[0].image = $IMAGE | .containerDefinitions')
+        # Modify image + inject ENVIRONMENT and DB_PASSWORD
+        NEW_CONTAINER_DEFS=$(echo "$TASK_DEF_BODY" | jq --arg IMAGE "$IMAGE" --arg PROFILE "$ENVIRONMENT" --arg DB_PASSWORD "$DB_PASSWORD" '
+          .containerDefinitions[0].image = $IMAGE |
+          .containerDefinitions[0].environment = [
+            { "name": "SPRING_PROFILES_ACTIVE", "value": $PROFILE },
+            { "name": "DB_PASSWORD", "value": $DB_PASSWORD }
+          ] |
+          .containerDefinitions
+        ')
 
-        # Extract required fields
+        # Extract other required fields
         FAMILY=$(echo "$TASK_DEF_BODY" | jq -r '.family')
         EXEC_ROLE_ARN=$(echo "$TASK_DEF_BODY" | jq -r '.executionRoleArn')
         TASK_ROLE_ARN=$(echo "$TASK_DEF_BODY" | jq -r '.taskRoleArn')
@@ -108,7 +116,7 @@ jobs:
         CPU=$(echo "$TASK_DEF_BODY" | jq -r '.cpu')
         MEMORY=$(echo "$TASK_DEF_BODY" | jq -r '.memory')
 
-        # Build new task definition
+        # Build final JSON
         echo '{
           "family": "'"$FAMILY"'",
           "executionRoleArn": "'"$EXEC_ROLE_ARN"'",
@@ -120,10 +128,8 @@ jobs:
           "memory": "'"$MEMORY"'"
         }' > new-task.json
 
-        # Register new revision
+        # Register new revision and update service
         aws ecs register-task-definition --cli-input-json file://new-task.json
-
-        # Update service to use new revision
         aws ecs update-service \
           --cluster springbootcluster \
           --service springboot-service \
