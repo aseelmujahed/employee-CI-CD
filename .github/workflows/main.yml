@@ -11,30 +11,30 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - name: Checkout Code
-      uses: actions/checkout@v3
+      - name: Checkout Code
+        uses: actions/checkout@v3
 
-    - name: Set up JDK 21
-      uses: actions/setup-java@v3
-      with:
-        java-version: '21'
-        distribution: 'temurin'
+      - name: Set up JDK 21
+        uses: actions/setup-java@v3
+        with:
+          java-version: '21'
+          distribution: 'temurin'
 
-    - name: Build with Maven
-      run: mvn clean install
+      - name: Build with Maven
+        run: mvn clean install
 
-    - name: Run Tests
-      run: mvn test
+      - name: Run Tests
+        run: mvn test
 
-    - name: Run SonarCloud Analysis
-      env:
-        SONAR_TOKEN: ${{ secrets.SONARTOKEN }}
-      run: |
-        mvn verify sonar:sonar \
-          -Dsonar.projectKey=aseelmujahed_employee-CI-CD \
-          -Dsonar.organization=aseelmujahed \
-          -Dsonar.host.url=https://sonarcloud.io \
-          -Dsonar.login=$SONAR_TOKEN
+      - name: Run SonarCloud Analysis
+        env:
+          SONAR_TOKEN: ${{ secrets.SONARTOKEN }}
+        run: |
+          mvn verify sonar:sonar \
+            -Dsonar.projectKey=aseelmujahed_employee-CI-CD \
+            -Dsonar.organization=aseelmujahed \
+            -Dsonar.host.url=https://sonarcloud.io \
+            -Dsonar.login=$SONAR_TOKEN
 
   docker-build-and-push:
     name: Docker Build & Push to Docker Hub
@@ -46,29 +46,29 @@ jobs:
       ENVIRONMENT: ${{ github.ref == 'refs/heads/main' && 'prod' || github.ref == 'refs/heads/test' && 'test' || 'dev' }}
 
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v3
+      - name: Checkout code
+        uses: actions/checkout@v3
 
-    - name: Set up JDK 21
-      uses: actions/setup-java@v3
-      with:
-        java-version: '21'
-        distribution: 'temurin'
+      - name: Set up JDK 21
+        uses: actions/setup-java@v3
+        with:
+          java-version: '21'
+          distribution: 'temurin'
 
-    - name: Build with Maven
-      run: mvn clean package
+      - name: Build with Maven
+        run: mvn clean package
 
-    - name: Log in to Docker Hub
-      uses: docker/login-action@v2
-      with:
-        username: ${{ secrets.DOCKER_USERNAME }}
-        password: ${{ secrets.DOCKER_PASSWORD }}
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v2
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
 
-    - name: Build Docker image
-      run: docker build -t ${{ secrets.DOCKER_USERNAME }}/my-springboot-app:${{ env.ENVIRONMENT }}-${{ github.sha }} .
+      - name: Build Docker image
+        run: docker build -t ${{ secrets.DOCKER_USERNAME }}/my-springboot-app:${{ env.ENVIRONMENT }}-${{ github.sha }} .
 
-    - name: Push Docker image
-      run: docker push ${{ secrets.DOCKER_USERNAME }}/my-springboot-app:${{ env.ENVIRONMENT }}-${{ github.sha }}
+      - name: Push Docker image
+        run: docker push ${{ secrets.DOCKER_USERNAME }}/my-springboot-app:${{ env.ENVIRONMENT }}-${{ github.sha }}
 
   deploy-to-ecs:
     name: Deploy to AWS ECS
@@ -81,57 +81,71 @@ jobs:
       DB_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.DB_PASSWORD_PROD || github.ref == 'refs/heads/test' && secrets.DB_PASSWORD_TEST || secrets.DB_PASSWORD_DEV }}
 
     steps:
-    - name: Configure AWS credentials
-      uses: aws-actions/configure-aws-credentials@v2
-      with:
-        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-        aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
-        aws-region: us-east-1
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v2
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: us-east-1
 
-    - name: Update ECS service with new image
-      run: |
-        IMAGE="${{ secrets.DOCKER_USERNAME }}/my-springboot-app:${{ env.ENVIRONMENT }}-${{ github.sha }}"
+      - name: Update ECS service with new image
+        run: |
+          IMAGE="${{ secrets.DOCKER_USERNAME }}/my-springboot-app:${{ env.ENVIRONMENT }}-${{ github.sha }}"
 
-        # Get current task definition and extract body
-        TASK_DEF=$(aws ecs describe-task-definition --task-definition springboot-task)
-        TASK_DEF_BODY=$(echo "$TASK_DEF" | jq '.taskDefinition')
+          # Get current task definition and extract body
+          TASK_DEF=$(aws ecs describe-task-definition --task-definition springboot-task)
+          TASK_DEF_BODY=$(echo "$TASK_DEF" | jq '.taskDefinition')
 
-        # Modify image + inject ENVIRONMENT and DB_PASSWORD
-        NEW_CONTAINER_DEFS=$(echo "$TASK_DEF_BODY" | jq --arg IMAGE "$IMAGE" --arg PROFILE "$ENVIRONMENT" --arg DB_PASSWORD "$DB_PASSWORD" '
-          .containerDefinitions[0].image = $IMAGE |
-          .containerDefinitions[0].environment = [
-            { "name": "SPRING_PROFILES_ACTIVE", "value": $PROFILE },
-            { "name": "DB_PASSWORD", "value": $DB_PASSWORD }
-          ] |
-          .containerDefinitions
-        ')
+          # Modify image + inject ENVIRONMENT and DB_PASSWORD
+          NEW_CONTAINER_DEFS=$(echo "$TASK_DEF_BODY" | jq --arg IMAGE "$IMAGE" --arg PROFILE "$ENVIRONMENT" --arg DB_PASSWORD "$DB_PASSWORD" '
+            .containerDefinitions[0].image = $IMAGE |
+            .containerDefinitions[0].environment = [
+              { "name": "SPRING_PROFILES_ACTIVE", "value": $PROFILE },
+              { "name": "DB_PASSWORD", "value": $DB_PASSWORD }
+            ] |
+            .containerDefinitions
+          ')
 
-        # Extract other required fields
-        FAMILY=$(echo "$TASK_DEF_BODY" | jq -r '.family')
-        EXEC_ROLE_ARN=$(echo "$TASK_DEF_BODY" | jq -r '.executionRoleArn')
-        TASK_ROLE_ARN=$(echo "$TASK_DEF_BODY" | jq -r '.taskRoleArn')
-        REQUIRES_COMPAT=$(echo "$TASK_DEF_BODY" | jq '.requiresCompatibilities')
-        NETWORK_MODE=$(echo "$TASK_DEF_BODY" | jq -r '.networkMode')
-        CPU=$(echo "$TASK_DEF_BODY" | jq -r '.cpu')
-        MEMORY=$(echo "$TASK_DEF_BODY" | jq -r '.memory')
+          # Extract other required fields
+          FAMILY=$(echo "$TASK_DEF_BODY" | jq -r '.family')
+          EXEC_ROLE_ARN=$(echo "$TASK_DEF_BODY" | jq -r '.executionRoleArn')
+          TASK_ROLE_ARN=$(echo "$TASK_DEF_BODY" | jq -r '.taskRoleArn')
+          REQUIRES_COMPAT=$(echo "$TASK_DEF_BODY" | jq '.requiresCompatibilities')
+          NETWORK_MODE=$(echo "$TASK_DEF_BODY" | jq -r '.networkMode')
+          CPU=$(echo "$TASK_DEF_BODY" | jq -r '.cpu')
+          MEMORY=$(echo "$TASK_DEF_BODY" | jq -r '.memory')
 
-        # Build final JSON
-        echo '{
-          "family": "'"$FAMILY"'",
-          "executionRoleArn": "'"$EXEC_ROLE_ARN"'",
-          "taskRoleArn": "'"$TASK_ROLE_ARN"'",
-          "networkMode": "'"$NETWORK_MODE"'",
-          "containerDefinitions": '"$NEW_CONTAINER_DEFS"',
-          "requiresCompatibilities": '"$REQUIRES_COMPAT"',
-          "cpu": "'"$CPU"'",
-          "memory": "'"$MEMORY"'"
-        }' > new-task.json
+          # Build final JSON
+          echo '{
+            "family": "'"$FAMILY"'",
+            "executionRoleArn": "'"$EXEC_ROLE_ARN"'",
+            "taskRoleArn": "'"$TASK_ROLE_ARN"'",
+            "networkMode": "'"$NETWORK_MODE"'",
+            "containerDefinitions": '"$NEW_CONTAINER_DEFS"',
+            "requiresCompatibilities": '"$REQUIRES_COMPAT"',
+            "cpu": "'"$CPU"'",
+            "memory": "'"$MEMORY"'"
+          }' > new-task.json
 
-        # Register new revision and update service
-        aws ecs register-task-definition --cli-input-json file://new-task.json
-        aws ecs update-service \
-          --cluster springbootcluster \
-          --service springboot-service \
-          --force-new-deployment \
-          --region us-east-1
+          # Register new revision and update service
+          aws ecs register-task-definition --cli-input-json file://new-task.json
+          aws ecs update-service \
+            --cluster springbootcluster \
+            --service springboot-service \
+            --force-new-deployment \
+            --region us-east-1
+
+      - name: Notify Slack on success
+        if: success()
+        run: |
+          curl -X POST -H 'Content-type: application/json' \
+          --data '{"text":"Deployment to *${{ env.ENVIRONMENT }}* succeeded!"}' \
+          ${{ secrets.SLACK_WEBHOOK_URL }}
+
+      - name: Notify Slack on failure
+        if: failure()
+        run: |
+          curl -X POST -H 'Content-type: application/json' \
+          --data '{"text":"Deployment to *${{ env.ENVIRONMENT }}* failed!"}' \
+          ${{ secrets.SLACK_WEBHOOK_URL }}
