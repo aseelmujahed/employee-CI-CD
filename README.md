@@ -41,6 +41,3 @@ git tag v1.0.0
 # Also merge the release back into develop to keep it up to date
 git checkout develop
 git merge release/1.0.0
-
-
-
