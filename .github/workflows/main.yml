@@ -158,12 +158,12 @@ jobs:
         if: needs.deploy-to-ecs.result == 'success'
         run: |
           curl -X POST -H 'Content-type: application/json' \
-          --data '{"text":"✅ Deployment to *${{ env.SPRING_PROFILES_ACTIVE }}* succeeded!"}' \
+          --data '{"text":"Deployment to *${{ env.SPRING_PROFILES_ACTIVE }}* succeeded!"}' \
           ${{ secrets.SLACK_WEBHOOK_URL }}
 
       - name: Send Slack Notification (Failure)
         if: needs.deploy-to-ecs.result == 'failure'
         run: |
           curl -X POST -H 'Content-type: application/json' \
-          --data '{"text":"❌ Deployment to *${{ env.SPRING_PROFILES_ACTIVE }}* failed!"}' \
+          --data '{"text":"Deployment to *${{ env.SPRING_PROFILES_ACTIVE }}* failed!"}' \
           ${{ secrets.SLACK_WEBHOOK_URL }}
