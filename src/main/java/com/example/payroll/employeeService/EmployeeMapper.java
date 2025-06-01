@@ -12,14 +12,13 @@ public class EmployeeMapper {
         employee.setRole(employeeDTO.getRole());
         employee.setEmail(employeeDTO.getEmail());
 
-        // إنشاء مستخدم افتراضي
         String username = employeeDTO.getEmail();
         String password = passwordEncoder.encode("123456");
         String role = "ROLE_USER";
 
         User user = new User(username, password, role);
-        userRepository.save(user); // نحفظ المستخدم أولاً
-        employee.setUser(user);    // نربطه بالموظف
+        userRepository.save(user); 
+        employee.setUser(user);    
 
         return employee;
     }
