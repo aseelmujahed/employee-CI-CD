@@ -5,6 +5,11 @@ on:
     branches: [develop, test, main]
   pull_request:
 
+env:
+  DB_PASSWORD_DEV: ${{ secrets.DB_PASSWORD_DEV }}
+  DB_PASSWORD_TEST: ${{ secrets.DB_PASSWORD_TEST }}
+  DB_PASSWORD_PROD: ${{ secrets.DB_PASSWORD_PROD }}
+
 jobs:
   build-and-analyze:
     name: Build, Test, and SonarCloud
@@ -78,7 +83,7 @@ jobs:
 
     env:
       ENVIRONMENT: ${{ github.ref == 'refs/heads/main' && 'prod' || github.ref == 'refs/heads/test' && 'test' || 'dev' }}
-      DB_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.DB_PASSWORD_PROD || github.ref == 'refs/heads/test' && secrets.DB_PASSWORD_TEST || secrets.DB_PASSWORD_DEV }}
+      DB_PASSWORD: ${{ github.ref == 'refs/heads/main' && env.DB_PASSWORD_PROD || github.ref == 'refs/heads/test' && env.DB_PASSWORD_TEST || env.DB_PASSWORD_DEV }}
 
     steps:
       - name: Configure AWS credentials
