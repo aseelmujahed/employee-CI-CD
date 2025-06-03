@@ -23,9 +23,9 @@ class EmployeeController {
   private EmployeeService employeeService;
 
   @Operation(summary = "Get all employees", description = "Fetches a list of all employees.")
-    @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "Successfully retrieved users")
-    })
+  @ApiResponses(value = {
+      @ApiResponse(responseCode = "200", description = "Successfully retrieved users")
+  })
   @GetMapping("/employees")
   CollectionModel<EntityModel<EmployeeDTO>> all() {
     return employeeService.findAll();
@@ -33,12 +33,12 @@ class EmployeeController {
 
   @PostMapping("/employees")
   ResponseEntity<?> newEmployee(@RequestBody EmployeeDTO newEmployee) {
-    return employeeService.newEmployee(newEmployee);   
+    return employeeService.newEmployee(newEmployee);
   }
-  
+
   @GetMapping("/employees/{id}")
   ResponseEntity<?> one(@PathVariable Long id) {
-      return employeeService.findById(id);    
+    return employeeService.findById(id);
   }
 
   @GetMapping("/employees/email/{email}")
@@ -48,11 +48,17 @@ class EmployeeController {
 
   @PutMapping("/employees/{id}")
   ResponseEntity<?> replaceEmployee(@RequestBody EmployeeDTO newEmployee, @PathVariable Long id) {
-    return ResponseEntity.ok(employeeService.save(newEmployee, id));    
+    return ResponseEntity.ok(employeeService.save(newEmployee, id));
   }
 
   @DeleteMapping("/employees/{id}")
   ResponseEntity<?> deleteEmployee(@PathVariable Long id) {
     return employeeService.deleteById(id);
   }
+
+  @DeleteMapping("/employees/email/{email}")
+  ResponseEntity<?> deleteEmployeeByEmail(@PathVariable String email) {
+    return employeeService.deleteByEmail(email);
+  }
+
 }
