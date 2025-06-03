@@ -1,3 +1,3 @@
 FROM openjdk:21
-COPY target/*.jar app.jar
+COPY target/*.war app.jar
 ENTRYPOINT ["java", "-jar", "/app.jar"]
