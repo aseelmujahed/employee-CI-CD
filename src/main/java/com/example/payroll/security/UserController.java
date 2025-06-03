@@ -29,7 +29,6 @@ public class UserController {
         User authenticatedUser = userRepository.findByUsername(username)
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
-        // Allow access if the user is an admin OR if they are accessing their own data
         if (!authenticatedUser.getRole().equals("ROLE_ADMIN") && !authenticatedUser.getId().equals(id)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body("You are not allowed to access this data.");
         }
