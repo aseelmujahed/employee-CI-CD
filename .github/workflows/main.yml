@@ -102,13 +102,18 @@ jobs:
           aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
           aws-region: us-east-1
 
+      - name: Get Current Task Definition ARN
+        id: current-task
+        run: |
+          aws ecs describe-services --cluster springbootcluster --services springboot-service \
+          | jq -r '.services[0].taskDefinition' > current_task_def_arn.txt
+
       - name: Update ECS service with new image
+        id: update-ecs
         run: |
           IMAGE="${{ secrets.DOCKER_USERNAME }}/my-springboot-app:${{ env.SPRING_PROFILES_ACTIVE }}-${{ github.sha }}"
-
           TASK_DEF=$(aws ecs describe-task-definition --task-definition springboot-task)
           TASK_DEF_BODY=$(echo "$TASK_DEF" | jq '.taskDefinition')
-
           NEW_CONTAINER_DEFS=$(echo "$TASK_DEF_BODY" | jq --arg IMAGE "$IMAGE" --arg PROFILE "$SPRING_PROFILES_ACTIVE" --arg DB_PASSWORD "$DB_PASSWORD" '
             .containerDefinitions[0].image = $IMAGE |
             .containerDefinitions[0].environment = [
@@ -117,7 +122,6 @@ jobs:
             ] |
             .containerDefinitions
           ')
-
           FAMILY=$(echo "$TASK_DEF_BODY" | jq -r '.family')
           EXEC_ROLE_ARN=$(echo "$TASK_DEF_BODY" | jq -r '.executionRoleArn')
           TASK_ROLE_ARN=$(echo "$TASK_DEF_BODY" | jq -r '.taskRoleArn')
@@ -125,7 +129,6 @@ jobs:
           NETWORK_MODE=$(echo "$TASK_DEF_BODY" | jq -r '.networkMode')
           CPU=$(echo "$TASK_DEF_BODY" | jq -r '.cpu')
           MEMORY=$(echo "$TASK_DEF_BODY" | jq -r '.memory')
-
           echo '{
             "family": "'"$FAMILY"'",
             "executionRoleArn": "'"$EXEC_ROLE_ARN"'",
@@ -136,12 +139,22 @@ jobs:
             "cpu": "'"$CPU"'",
             "memory": "'"$MEMORY"'"
           }' > new-task.json
-
           aws ecs register-task-definition --cli-input-json file://new-task.json
-
           aws ecs update-service \
             --cluster springbootcluster \
             --service springboot-service \
+            --force-new-deployment \
+            --region us-east-1
+
+      - name: Rollback on Failure
+        if: failure()
+        run: |
+          echo "Rolling back to previous task definition..."
+          TASK_ARN=$(cat current_task_def_arn.txt)
+          aws ecs update-service \
+            --cluster springbootcluster \
+            --service springboot-service \
+            --task-definition "$TASK_ARN" \
             --force-new-deployment \
             --region us-east-1
 
@@ -165,5 +178,5 @@ jobs:
         if: needs.deploy-to-ecs.result == 'failure'
         run: |
           curl -X POST -H 'Content-type: application/json' \
-          --data '{"text":"Deployment to *${{ env.SPRING_PROFILES_ACTIVE }}* failed!"}' \
+          --data '{"text":"Deployment to *${{ env.SPRING_PROFILES_ACTIVE }}* failed! Rollback has been triggered."}' \
           ${{ secrets.SLACK_WEBHOOK_URL }}
